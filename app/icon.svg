@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title>MeetBrief AI</title>
+  <defs>
+    <linearGradient id="background" x1="10" y1="8" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8170fa"/>
+      <stop offset="1" stop-color="#5946d7"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#background)"/>
+  <path d="M32 11c1.7 11.6 6.4 16.3 18 18-11.6 1.7-16.3 6.4-18 18-1.7-11.6-6.4-16.3-18-18 11.6-1.7 16.3-6.4 18-18Z" fill="white"/>
+  <path d="M48 10c.6 4.1 2.2 5.7 6 6-3.8.3-5.4 1.9-6 6-.6-4.1-2.2-5.7-6-6 3.8-.3 5.4-1.9 6-6Z" fill="white" opacity=".8"/>
+</svg>
