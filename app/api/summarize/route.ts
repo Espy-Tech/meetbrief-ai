@@ -5,6 +5,29 @@ import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 10;
+const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
+
+function isRateLimited(request: Request): boolean {
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  const ip = forwardedFor?.split(",")[0]?.trim() || "unknown";
+  const now = Date.now();
+  const entry = rateLimitStore.get(ip);
+
+  if (!entry || entry.resetAt <= now) {
+    rateLimitStore.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return false;
+  }
+
+  if (entry.count >= RATE_LIMIT_MAX_REQUESTS) {
+    return true;
+  }
+
+  entry.count += 1;
+  return false;
+}
+
 const requestSchema = z.object({
   transcript: z.string().trim()
     .min(1, "Veuillez saisir le texte de la réunion.")
@@ -43,6 +66,24 @@ const outputSchema = {
 } as const;
 
 export async function POST(request: Request) {
+  if (isRateLimited(request)) {
+    return NextResponse.json(
+      { error: "Trop de demandes. Veuillez patienter avant de réessayer." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(RATE_LIMIT_WINDOW_MS / 1000) },
+      }
+    );
+  }
+
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 64_000) {
+    return NextResponse.json(
+      { error: "La requête est trop volumineuse." },
+      { status: 413 }
+    );
+  }
+
   let body: unknown;
 
   try {
@@ -79,6 +120,8 @@ export async function POST(request: Request) {
     const groq = new OpenAI({
       apiKey: process.env.GROQ_API_KEY,
       baseURL: "https://api.groq.com/openai/v1",
+      timeout: 20_000,
+      maxRetries: 1,
     });
 
     const response = await groq.chat.completions.create({
