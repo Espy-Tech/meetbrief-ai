@@ -38,12 +38,14 @@ h2{font-family:'Manrope',sans-serif;font-size:23px;letter-spacing:-.7px;margin-b
 .section-heading p,.results-heading p{font-size:13px;color:var(--muted);margin:0}
 .example-button,.clear-button,.reset-button{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:var(--purple);font-weight:600;font-size:12px;padding:9px 0}
 .input-card,.result-card{background:white;border:1px solid var(--line);border-radius:15px;box-shadow:0 5px 22px rgba(30,40,70,.035)}
-.input-card{padding:17px 19px 12px}
-.input-card:focus-within{border-color:#b9b1ff;box-shadow:0 0 0 3px rgba(104,87,232,.09),0 5px 22px rgba(30,40,70,.035)}
+.input-card{padding:17px 19px 12px;box-shadow:0 18px 44px rgba(67,57,139,.09),0 4px 12px rgba(30,40,70,.035);transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.input-card:hover{box-shadow:0 22px 52px rgba(67,57,139,.12),0 6px 14px rgba(30,40,70,.045)}
+.input-card:focus-within{border-color:#b9b1ff;box-shadow:0 22px 52px rgba(67,57,139,.13),0 0 0 3px rgba(104,87,232,.09),0 6px 14px rgba(30,40,70,.045)}
 .input-card-top{display:flex;justify-content:space-between;align-items:center;font-size:9px;font-weight:700;letter-spacing:1.1px;color:#727d92}
 .input-card-top>span:first-child{display:flex;align-items:center;gap:8px}
 .privacy-label{font-size:10px;letter-spacing:0;font-weight:500;color:#8993a5}
-textarea{width:100%;height:205px;resize:vertical;border:0;outline:0;padding:20px 0 12px;color:#344057;font-size:13px;line-height:1.8;background:transparent}
+textarea{width:100%;height:205px;resize:none;border:1px solid transparent;border-radius:10px;outline:0;margin-top:14px;padding:14px 15px 12px;color:#344057;font-size:13px;line-height:1.8;background:#fafaff;transition:border-color .18s ease,background .18s ease,box-shadow .18s ease}
+textarea:focus,textarea:focus-visible{outline:none;box-shadow:none;background:#fff;border-color:transparent}
 textarea::placeholder{color:#a5adbb}
 .input-footer{border-top:1px solid #f0f1f5;padding-top:10px;display:flex;justify-content:space-between;align-items:center;color:#9aa2b1;font-size:10px}
 .clear-button{font-size:11px;color:var(--purple);background:#efedff;border:1px solid #e3dfff;border-radius:8px;padding:6px 10px}
