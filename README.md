@@ -1,153 +1,167 @@
 # MeetBrief AI
 
-Application fullstack qui transforme une transcription de réunion en résumé concis et liste de tâches avec responsables et échéances uniquement lorsqu'ils sont explicitement mentionnés.
+A fullstack web application that transforms meeting transcripts into concise summaries and actionable task lists, including assignees and deadlines only when they are explicitly mentioned.
 
-## Fonctionnalités
+## Features
 
-- Saisie et validation d'une transcription (1 à 30 000 caractères).
-- Exemple de transcription préchargé.
-- Indicateur de chargement et conservation du texte en cas d'erreur.
-- Résumé et tâches générés par OpenRouter avec un modèle configurable.
-- Responsable et échéance facultatifs (`null` lorsqu'ils ne sont pas mentionnés).
-- Message explicite lorsqu'aucune tâche n'a été identifiée.
-- Validation côté serveur avec Zod et Structured Outputs.
-- Clé API conservée côté serveur.
+- Meeting transcript input and validation (1 to 30,000 characters).
+- Preloaded example transcript.
+- Loading indicator and transcript preservation when an error occurs.
+- AI-generated summaries and tasks using OpenRouter with a configurable model.
+- Optional assignees and deadlines (`null` when not explicitly mentioned).
+- Clear message when no tasks are identified.
+- Server-side validation using Zod and Structured Outputs.
+- API key securely stored on the server.
 
-## Prérequis
+## Requirements
 
-- Node.js 20.9 ou supérieur.
+- Node.js 20.9 or later.
 - npm.
-- Une clé API OpenRouter. Un modèle gratuit peut être utilisé pour les tests locaux.
+- An OpenRouter API key. A free model can be used for local testing.
 
-## Installation locale
+## Local Installation
 
-1. Cloner le dépôt ou extraire l'archive.
-2. Installer les dépendances :
+1. Clone the repository or extract the project archive.
+
+2. Install the dependencies:
 
    ```bash
    npm install
    ```
 
-3. Copier `.env.example` vers `.env.local` :
+3. Copy `.env.example` to `.env.local`:
 
    ```bash
    cp .env.example .env.local
    ```
 
-4. Ajouter votre clé API dans `.env.local` :
+4. Add your API key to `.env.local`:
 
    ```env
    OPENROUTER_API_KEY=sk-or-v1-...
    OPENROUTER_MODEL=openrouter/free
    ```
 
-   Le modèle est configurable. Pour tester gratuitement, utilisez `openrouter/free` ou un modèle OpenRouter dont l'identifiant se termine par `:free`.
+   The model is configurable. For free testing, use `openrouter/free` or an OpenRouter model whose identifier ends with `:free`.
 
-5. Lancer le serveur de développement :
+5. Start the development server:
 
    ```bash
    npm run dev
    ```
 
-6. Ouvrir [http://localhost:3000](http://localhost:3000).
+6. Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-## Scripts
+## Available Scripts
 
-- `npm run dev` : serveur local.
-- `npm run build` : build de production.
-- `npm run start` : serveur de production après le build.
-- `npm run lint` : vérification ESLint.
+- `npm run dev` — Start the development server.
+- `npm run build` — Build the application for production.
+- `npm run start` — Start the production server after building.
+- `npm run lint` — Run ESLint checks.
 
 ## Architecture
 
 ```text
-Navigateur
-  |
-  | POST /api/summarize { transcript }
-  v
-Next.js Route Handler (serveur)
-  |-- validation d'entrée Zod
-  |-- instruction d'extraction stricte
-  |-- appel OpenRouter (API compatible OpenAI)
-  |-- Structured Outputs (JSON Schema)
-  |-- validation de sortie Zod
-  v
-Réponse JSON { summary, tasks[] }
-  |
-  v
-Interface : résumé + tâches
+Browser
+   |
+   | POST /api/summarize { transcript }
+   v
+Next.js Route Handler (Server)
+   |
+   |-- Input validation with Zod
+   |-- Strict task extraction instructions
+   |-- OpenRouter API request (OpenAI-compatible API)
+   |-- Structured Outputs (JSON Schema)
+   |-- Output validation with Zod
+   v
+JSON Response { summary, tasks[] }
+   |
+   v
+User Interface: Summary + Tasks
 ```
 
-### Contrat API
+### API Contract
 
-`POST /api/summarize`
+**Endpoint:** `POST /api/summarize`
 
-Corps :
-
-```json
-{ "transcript": "..." }
-```
-
-Réponse réussie :
+Request body:
 
 ```json
 {
-  "summary": "La première version doit être publiée vendredi.",
+  "transcript": "..."
+}
+```
+
+Successful response:
+
+```json
+{
+  "summary": "The first version should be released on Friday.",
   "tasks": [
-    { "description": "Préparer la maquette", "assignee": "Anya", "dueDate": null }
+    {
+      "description": "Prepare the mockup",
+      "assignee": "Anya",
+      "dueDate": null
+    }
   ]
 }
 ```
 
-Les champs `assignee` et `dueDate` sont `null` si l'information n'est pas explicitement présente. Une date de livraison globale n'est pas automatiquement transformée en échéance individuelle.
+The `assignee` and `dueDate` fields are set to `null` when the corresponding information is not explicitly mentioned in the transcript.
 
-## Déploiement sur Vercel
+A general project release date must not automatically be interpreted as an individual task deadline.
 
-1. Pousser le projet sur GitHub.
-2. Importer le dépôt depuis [Vercel](https://vercel.com/new).
-3. Dans les paramètres du projet Vercel, ajouter `OPENROUTER_API_KEY` et `OPENROUTER_MODEL`.
-4. Déployer.
-5. Tester le site déployé avec une transcription, un texte vide et une transcription sans tâches.
+## Deployment on Vercel
 
-Ne jamais committer `.env.local` ni exposer la clé dans une variable `NEXT_PUBLIC_*`.
+1. Push the project to GitHub.
+2. Import the repository into [Vercel](https://vercel.com/new).
+3. In the Vercel project settings, add the following environment variables:
+   - `OPENROUTER_API_KEY`
+   - `OPENROUTER_MODEL`
+4. Deploy the application.
+5. Test the deployed application with a regular transcript, an empty input, and a transcript containing no actionable tasks.
 
-## Tests manuels recommandés
+Never commit `.env.local` or expose the API key through a `NEXT_PUBLIC_*` environment variable.
 
-1. Champ vide ou espaces uniquement : message de validation, aucun appel serveur.
-2. Exemple fourni : résumé et tâches affichés.
-3. « La première version sort vendredi. Léa préparera le logo. » : ne pas attribuer vendredi comme échéance de Léa.
-4. « Nous avons discuté du budget et du calendrier, sans attribuer d'action. » : liste de tâches vide et message explicite.
-5. Clé API absente ou invalide : message d'erreur et texte conservé.
-6. Erreur réseau : message d'erreur et possibilité de réessayer.
+## Recommended Manual Tests
 
-## Choix techniques
+1. **Empty input or whitespace only:** A validation message should appear, and no server request should be sent.
+2. **Example transcript:** The application should generate and display a summary and a task list.
+3. **Global deadline:** For the transcript "The first version will be released on Friday. Léa will prepare the logo.", Friday must not be assigned as Léa's individual task deadline.
+4. **No actionable tasks:** For the transcript "We discussed the budget and the timeline, without assigning any actions.", the application should return an empty task list and display a clear message.
+5. **Missing or invalid API key:** An understandable error message should appear, and the original transcript should remain available.
+6. **Network error:** An error message should appear, and the user should be able to retry without entering the transcript again.
 
-- **Next.js App Router** : frontend et endpoint backend dans un seul projet, facile à déployer.
-- **TypeScript** : types explicites pour les données échangées.
-- **OpenRouter** : API compatible OpenAI avec modèle configurable et option gratuite pour les tests.
-- **Structured Outputs** : format de réponse imposé par JSON Schema.
-- **Zod** : validation côté serveur des entrées et de la sortie du modèle.
-- **CSS personnalisé** : interface légère, responsive et sans dépendance UI lourde.
+## Technical Decisions
 
-## Limites de cette version
+- **Next.js App Router:** Combines the frontend and backend API endpoint in a single project, making development and deployment simpler.
+- **TypeScript:** Provides explicit data types and helps catch errors during development.
+- **OpenRouter:** Provides an OpenAI-compatible API with configurable models and free options for testing.
+- **Structured Outputs:** Uses JSON Schema to enforce a consistent response structure.
+- **Zod:** Validates both incoming requests and AI-generated responses on the server.
+- **Custom CSS:** Provides a lightweight, responsive interface without relying on a heavy UI framework.
 
-- Pas de connexion utilisateur ni d'historique persistant.
-- Pas de base de données.
-- Pas de limitation de débit (rate limiting) ni de quota par utilisateur.
-- La qualité dépend de la transcription et du modèle choisi.
-- Une date relative (« vendredi ») n'est pas convertie en date calendaire.
-- Les erreurs sont journalisées côté serveur, sans outil de monitoring externe.
+## Current Limitations
 
-## Améliorations possibles
+- No user authentication or persistent meeting history.
+- No database.
+- No rate limiting or per-user usage quotas.
+- Output quality depends on the transcript and the selected AI model.
+- Relative dates such as "Friday" are not converted into calendar dates.
+- Errors are logged on the server, without an external monitoring service.
 
-- Authentification et historique des réunions.
-- Rate limiting, quotas et protection anti-abus.
-- Tests automatisés unitaires et end-to-end.
-- Export PDF / Markdown et partage des comptes rendus.
-- Détection de langue plus robuste et prise en charge de longues transcriptions.
-- Évaluations sur un jeu de transcriptions annotées pour mesurer les tâches manquées et les informations inventées.
-- Politique de conservation, consentement et suppression des transcriptions adaptée aux clients.
+## Potential Improvements
 
-## Confidentialité
+- Add user authentication and meeting history.
+- Implement rate limiting, usage quotas, and abuse protection.
+- Add automated unit and end-to-end tests.
+- Support PDF and Markdown exports, as well as meeting summary sharing.
+- Improve language detection and support longer transcripts.
+- Evaluate the application using an annotated transcript dataset to measure missed tasks and hallucinated information.
+- Introduce a clear data retention, consent, and transcript deletion policy suitable for business customers.
 
-L'application ne stocke pas volontairement les transcriptions dans une base de données. Avant une utilisation en production, il faut toutefois vérifier les conditions de conservation et de traitement des données du fournisseur, informer les utilisateurs et définir une politique de confidentialité appropriée.
+## Privacy
+
+The application does not intentionally store meeting transcripts in a database.
+
+However, before using the application in production, the AI provider's data processing and retention policies should be reviewed. Users should be informed about how their data is processed, and an appropriate privacy policy should be established.

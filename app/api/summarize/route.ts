@@ -9,7 +9,6 @@ const requestSchema = z.object({
   transcript: z.string().trim()
     .min(1, "Veuillez saisir le texte de la réunion.")
     .max(30_000, "La transcription est trop longue (30 000 caractères maximum)."),
-  language: z.enum(["ru", "en", "fr"]).default("ru"),
 });
 
 const resultSchema = z.object({
@@ -43,10 +42,7 @@ const outputSchema = {
   },
 } as const;
 
-const languageNames = { ru: "russe", en: "anglais", fr: "français" } as const;
-
 export async function POST(request: Request) {
-  // Vérifier que la requête reçue est un JSON valide.
   let body: unknown;
 
   try {
@@ -58,7 +54,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // Vérifier la transcription.
   const parsedRequest = requestSchema.safeParse(body);
 
   if (!parsedRequest.success) {
@@ -71,9 +66,8 @@ export async function POST(request: Request) {
     );
   }
 
-  // Vérifier que la configuration OpenRouter existe.
-  if (!process.env.OPENROUTER_API_KEY) {
-    console.error("OPENROUTER_API_KEY is missing.");
+  if (!process.env.GROQ_API_KEY) {
+    console.error("GROQ_API_KEY is missing.");
 
     return NextResponse.json(
       { error: "Le service IA n'est pas configuré. Veuillez réessayer plus tard." },
@@ -82,20 +76,20 @@ export async function POST(request: Request) {
   }
 
   try {
-    const client = new OpenAI({
-      apiKey: process.env.OPENROUTER_API_KEY,
-      baseURL: "https://openrouter.ai/api/v1",
+    const groq = new OpenAI({
+      apiKey: process.env.GROQ_API_KEY,
+      baseURL: "https://api.groq.com/openai/v1",
     });
 
-    const response = await client.chat.completions.create({
-      model: process.env.OPENROUTER_MODEL || "openrouter/free",
+    const response = await groq.chat.completions.create({
+      model: process.env.GROQ_MODEL || "openai/gpt-oss-20b",
       messages: [
         {
           role: "system",
           content: [
             "Tu es un assistant spécialisé dans les comptes rendus de réunion.",
             "Analyse uniquement les informations présentes dans la transcription.",
-            `Rédige le résumé et toutes les tâches en ${languageNames[parsedRequest.data.language]}.`,
+            "Rédige le résumé dans la langue de la transcription.",
             "Extrais les actions concrètes réellement décidées ou attribuées.",
             "N'invente jamais un responsable, une tâche, une date ou une échéance.",
             "Le champ assignee doit être null si aucun responsable n'est explicitement nommé.",
@@ -103,37 +97,45 @@ export async function POST(request: Request) {
             "Ne transforme pas une date générale de livraison du projet en échéance individuelle d'une tâche.",
             "Si aucune tâche n'a été discutée, retourne un tableau tasks vide.",
             "Le résumé doit être concis et fidèle à la réunion.",
-            "Réponds uniquement avec un JSON valide conforme au schéma demandé.",
-          ].join("\n"),
+            "Détecte automatiquement la langue de la transcription.",
+            "Rédige absolument tout le résultat dans la même langue que la transcription.",
+            "Ne mélange jamais plusieurs langues dans le résumé et les tâches.",
+            "Les noms des personnes doivent rester exactement tels qu'ils apparaissent dans la transcription.",
+            "Ne considère pas les annonces de réunions futures comme des tâches à réaliser.",
+            "Une date de prochaine réunion, un rendez-vous ou une réunion de suivi ne constitue pas une tâche.",
+            "N'extrais une tâche que lorsqu'une action concrète à effectuer est clairement discutée ou décidée.",
+            "Les informations générales, les constats, les résultats et les intentions vagues ne sont pas des tâches.",
+            "Si aucune action concrète n'est identifiée, retourne obligatoirement tasks: [].",
+          ].join(" "),
         },
         {
           role: "user",
-          content: `Voici la transcription à analyser :\n\n${parsedRequest.data.transcript}`,
+          content: parsedRequest.data.transcript,
         },
       ],
       response_format: {
         type: "json_schema",
         json_schema: {
-          name: "meeting_analysis",
+          name: "meeting_summary",
           strict: true,
           schema: outputSchema,
         },
       },
+      temperature: 0.2,
     });
 
-    const responseText = response.choices[0]?.message?.content;
+    const content = response.choices[0]?.message?.content;
 
-    if (!responseText) {
-      throw new Error("OpenRouter returned an empty response.");
+    if (!content) {
+      throw new Error("Groq returned an empty response.");
     }
 
-    // Vérifier que le JSON généré respecte notre structure.
     let generatedData: unknown;
 
     try {
-      generatedData = JSON.parse(responseText);
+      generatedData = JSON.parse(content);
     } catch {
-      console.error("OpenRouter returned invalid JSON.");
+      console.error("Groq returned invalid JSON.");
 
       return NextResponse.json(
         { error: "Le résultat généré est invalide. Veuillez réessayer." },
@@ -156,15 +158,6 @@ export async function POST(request: Request) {
 
   } catch (error) {
     console.error("Meeting summarization failed:", error);
-
-    if (error instanceof OpenAI.APIError && error.status === 429) {
-      return NextResponse.json(
-        {
-          error: "Le modèle gratuit est temporairement saturé. Attendez quelques secondes ou choisissez un autre modèle gratuit, puis réessayez.",
-        },
-        { status: 429, headers: { "Retry-After": "5" } }
-      );
-    }
 
     return NextResponse.json(
       {

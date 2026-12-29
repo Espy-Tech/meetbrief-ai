@@ -13,7 +13,7 @@ type Copy = {
   loadingTitle: string; loadingCopy: string; stepTwo: string; resultTitle: string; resultCopy: string;
   completed: string; summaryTitle: string; summaryHint: string; tasksTitle: string;
   taskCount: (count: number) => string; noTasks: string; unspecified: string; another: string;
-  footer: string; powered: string; emptyError: string; genericError: string;
+  footer: string; powered: string; emptyError: string; genericError: string; retry: string;
 };
 
 const languageNames: Record<Language, string> = { ru: "Русский", en: "English", fr: "Français" };
@@ -33,7 +33,7 @@ const copy: Record<Language, Copy> = {
     taskCount: (count) => `${count} ${count === 1 ? "задача" : count < 5 ? "задачи" : "задач"}`,
     noTasks: "На этой встрече задачи явно не были определены.", unspecified: "Ответственный и срок не указаны",
     another: "Анализировать другую встречу", footer: "Ясность начинается после встречи.", powered: "Работает на ИИ",
-    emptyError: "Добавьте текст встречи перед запуском анализа.", genericError: "Произошла непредвиденная ошибка. Попробуйте ещё раз.",
+    emptyError: "Добавьте текст встречи перед запуском анализа.", genericError: "Произошла непредвиденная ошибка. Попробуйте ещё раз.", retry: "Повторить попытку",
   },
   en: {
     workspace: "Your AI workspace", eyebrow: "LESS NOTE-TAKING, MORE ACTION", heroTitle: "Your meetings deserve",
@@ -47,7 +47,7 @@ const copy: Record<Language, Copy> = {
     summaryTitle: "Meeting summary", summaryHint: "Key decisions", tasksTitle: "Task list",
     taskCount: (count) => `${count} ${count === 1 ? "action" : "actions"} identified`, noTasks: "No tasks were explicitly defined during this meeting.",
     unspecified: "Owner and due date not specified", another: "Analyze another meeting", footer: "Clarity starts after the meeting.", powered: "Powered by AI",
-    emptyError: "Add your meeting transcript before starting the analysis.", genericError: "Something unexpected happened. Please try again.",
+    emptyError: "Add your meeting transcript before starting the analysis.", genericError: "Something unexpected happened. Please try again.", retry: "Try again",
   },
   fr: {
     workspace: "Votre espace de travail IA", eyebrow: "MOINS DE NOTES, PLUS D'ACTION", heroTitle: "Vos réunions méritent",
@@ -62,7 +62,7 @@ const copy: Record<Language, Copy> = {
     taskCount: (count) => `${count} action${count > 1 ? "s" : ""} identifiée${count > 1 ? "s" : ""}`,
     noTasks: "Aucune tâche n'a été explicitement définie pendant cette réunion.", unspecified: "Responsable et échéance non précisés",
     another: "Analyser une autre réunion", footer: "La clarté commence après la réunion.", powered: "Propulsé par l'IA",
-    emptyError: "Ajoutez le texte de votre réunion avant de lancer l'analyse.", genericError: "Une erreur inattendue est survenue. Réessayez.",
+    emptyError: "Ajoutez le texte de votre réunion avant de lancer l'analyse.", genericError: "Une erreur inattendue est survenue. Réessayez.", retry: "Réessayer",
   },
 };
 
@@ -119,7 +119,20 @@ export default function Home() {
       }
       setAnalysis(data as Analysis);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t.genericError);
+      console.error("Erreur lors de l'analyse :", err);
+      const isNetworkError = err instanceof TypeError ||
+        (err instanceof Error && err.message.toLowerCase().includes("failed to fetch"));
+      if (isNetworkError) {
+        setError(
+          language === "fr"
+            ? "Impossible de contacter le serveur. Vérifiez votre connexion et réessayez."
+            : language === "en"
+              ? "Unable to contact the server. Check your connection and try again."
+              : "Не удалось связаться с сервером. Проверьте подключение и попробуйте снова."
+        );
+      } else {
+        setError(t.genericError);
+      }
     } finally { setLoading(false); }
   }
 
@@ -159,7 +172,20 @@ export default function Home() {
           <textarea value={transcript} onChange={(event) => { setTranscript(event.target.value); if (error) setError(""); }} placeholder={t.placeholder} maxLength={30000} aria-label={t.transcript} />
           <div className="input-footer"><span>{transcript.length.toLocaleString(language === "ru" ? "ru-RU" : language === "fr" ? "fr-FR" : "en-US")} / 30 000</span><button className="clear-button" onClick={() => { setTranscript(""); setAnalysis(null); setError(""); }} type="button" disabled={!transcript}>{t.clear}</button></div>
         </div>
-        {error && <div className="error-message" role="alert">{error}</div>}
+        {error && (
+          <div className="error-message" role="alert">
+            <span>{error}</span>
+            <button
+              className="example-button"
+              type="button"
+              onClick={handleAnalyze}
+              disabled={loading || !transcript.trim()}
+            >
+              <ArrowRight size={15} />
+              {t.retry}
+            </button>
+          </div>
+        )}
         <button className="analyze-button" onClick={handleAnalyze} disabled={loading}>{loading ? <><LoaderCircle className="spin" size={18} /> {t.analyzing}</> : <>{t.analyze} <ArrowRight size={18} /></>}</button>
         <p className="helper-text">{t.helper}</p>
       </section>
